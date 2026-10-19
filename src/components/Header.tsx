@@ -303,21 +303,24 @@ export function Header() {
                   </Link>
                 </motion.div>
               ))}
-              <motion.ul
-                className="mobile-menu__services"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                transition={{ delay: 0.4, duration: 0.5 }}
-              >
-                {t.services.map((s) => (
-                  <li key={s.id}>
-                    <Link to={servicePath(s)}>
-                      <ServiceIcon name={s.icon} width={16} height={16} />
-                      {s.name}
-                    </Link>
-                  </li>
+              <ul className="mobile-menu__services">
+                {t.services.map((s, i) => (
+                  <motion.li
+                    key={s.id}
+                    initial={{ opacity: 0, y: 14 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: 0.32 + i * 0.04, duration: 0.55, ease: EASE_OUT }}
+                  >
+                    <NavLink to={servicePath(s)} className="mobile-menu__service">
+                      <span className="mobile-menu__chip" aria-hidden="true">
+                        <ServiceIcon name={s.icon} width={18} height={18} />
+                      </span>
+                      <span className="mobile-menu__name">{s.name}</span>
+                      <ArrowRight className="mobile-menu__go" width={16} height={16} />
+                    </NavLink>
+                  </motion.li>
                 ))}
-              </motion.ul>
+              </ul>
               <motion.div
                 className="mobile-menu__foot"
                 initial={{ opacity: 0 }}
