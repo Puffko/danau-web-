@@ -31,7 +31,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'GET') {
-    send_json(200, ['ok' => true, 'service' => 'danau-contact-php']);
+    // "limiter" says whether the request counter can be stored, i.e. whether the limits are enforced
+    $handle = open_rate_limit_file();
+    if ($handle !== null) {
+        fclose($handle);
+    }
+    send_json(200, ['ok' => true, 'service' => 'danau-contact-php', 'limiter' => $handle !== null]);
 }
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -216,21 +221,56 @@ function send_plain_text_mail(string $to, string $subject, string $body, string 
 }
 
 /**
+ * The file the request counter lives in: beside this script (a dotfile, which the site's
+ * .htaccess never serves), or in the server's temp folder when this folder is not writable.
+ *
+ * @return resource|null
+ */
+function open_rate_limit_file()
+{
+    $candidates = [
+        __DIR__ . '/.contact-limit.json',
+        sys_get_temp_dir() . '/danau-contact-' . substr(hash('sha256', __DIR__), 0, 16) . '.json',
+    ];
+
+    foreach ($candidates as $file) {
+        $handle = @fopen($file, 'c+');
+        if ($handle !== false) {
+            return $handle;
+        }
+    }
+
+    return null;
+}
+
+/** The network a request comes from: the address without its last part (/24, or /64 for IPv6). */
+function client_network(): string
+{
+    $address = (string) ($_SERVER['REMOTE_ADDR'] ?? '');
+    $packed = @inet_pton($address);
+
+    if ($packed === false) {
+        return $address;
+    }
+
+    return bin2hex(substr($packed, 0, strlen($packed) === 4 ? 3 : 8));
+}
+
+/**
  * Counts this request and says whether it is still within the limits. Every POST counts, valid or
- * not. Addresses are stored only as salted hashes, in one small file in the server's temp folder.
- * If that file cannot be used, the request is let through: the form must not break over it.
+ * not. Networks are stored only as salted hashes. If the counter cannot be stored, the request is
+ * let through: the form must not break over it (the GET answer then says "limiter": false).
  */
 function within_rate_limit(): bool
 {
-    $file = sys_get_temp_dir() . '/danau-contact-' . substr(hash('sha256', __DIR__), 0, 16) . '.json';
-    $handle = @fopen($file, 'c+');
+    $handle = open_rate_limit_file();
 
-    if ($handle === false || !flock($handle, LOCK_EX)) {
+    if ($handle === null || !flock($handle, LOCK_EX)) {
         return true;
     }
 
     $now = time();
-    $client = substr(hash('sha256', __DIR__ . '|' . ($_SERVER['REMOTE_ADDR'] ?? '')), 0, 24);
+    $client = substr(hash('sha256', __DIR__ . '|' . client_network()), 0, 24);
     $log = json_decode((string) stream_get_contents($handle), true);
     $log = is_array($log) ? $log : [];
 
