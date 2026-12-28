@@ -13,8 +13,8 @@ Slovenčina je na koreni webu (`/`), angličtina pod `/en` (vlastné adresy, nap
 | `npm run preview` | lokálne spustí hotový `dist/` |
 | `npm run build:preview` | celý web v jednom HTML súbore (`dist-preview/index.html`) na zdieľanie náhľadu |
 
-Kontaktný formulár posiela JSON na `/api/contact.php` (rovnako ako doterajší web). Pri vývoji ho
-môžete presmerovať na živý server: `DANAU_API=https://danau.sk npm run dev`.
+Kontaktný formulár posiela JSON na `/api/contact.php`. Skript je v `public/api/contact.php` a je súčasťou
+buildu. Pri vývoji môžete formulár presmerovať na živý server: `DANAU_API=https://danau.sk npm run dev`.
 
 ## Štruktúra
 
@@ -71,15 +71,16 @@ Po nasadení odporúčame: pridať web do Google Search Console a Bing Webmaster
 - `node scripts/check-dns.mjs` porovná verejné DNS záznamy domény s očakávanými (web, www, NS, MX, SPF,
   DMARC) a overí, že neexistuje wildcard. GitHub ho spúšťa každých 6 hodín (`.github/workflows/dns-watch.yml`);
   pri odchýlke workflow zlyhá a GitHub pošle e-mail. Pri zámernej zmene DNS upravte `EXPECTED` v skripte.
+- `api/contact.php` neobsahuje žiadne heslá. Prijíma len JSON z vlastného webu, má limit dĺžky polí a počtu
+  pokusov (8 za 10 minút z jednej adresy) a potvrdzovací e-mail neobsahuje nič z toho, čo odosielateľ napísal.
 - `/.well-known/security.txt` uvádza kontakt na nahlasovanie bezpečnostných problémov.
 - Po každej aktualizácii závislostí: `npm audit`.
 
 ## Nasadenie
 
 1. `npm run build`
-2. Obsah `dist/` nahrajte do koreňa webu (vrátane skrytého súboru `.htaccess` a priečinka `.well-known/`).
-   ZIP s webom po rozbalení zo servera zmažte. Priečinok `api/` (s `contact.php`)
-   na serveri ponechajte.
+2. Obsah `dist/` nahrajte do koreňa webu (vrátane skrytého súboru `.htaccess` a priečinkov `.well-known/`
+   a `api/`). ZIP s webom po rozbalení zo servera zmažte.
 3. Server musí čisté adresy obslúžiť predgenerovanými súbormi: `/o-nas` → `o-nas.html`, `/en/about` → `en/about.html`,
    `/` → `index.html`; neznámu adresu → `404.html` so stavom 404. Pre Apache to robí priložený `.htaccess`
    (aj presmerovanie z www a z http na `https://danau.sk` a adries s lomkou na konci alebo s `.html`).
