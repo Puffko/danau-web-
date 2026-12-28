@@ -1,0 +1,22 @@
+# Checks the public DNS of danau.sk every six hours and fails when a record differs from what
+# scripts/check-dns.mjs expects. GitHub e-mails the failure to the repository's owner.
+name: DNS watch
+
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/check-dns.mjs

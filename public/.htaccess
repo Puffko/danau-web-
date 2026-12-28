@@ -3,9 +3,10 @@
 #   /o-nas       -> o-nas.html
 #   /en/about    -> en/about.html
 # Every page has one URL (no trailing slash, no .html). Unknown paths get 404.html with a real
-# 404 status. /api/ (contact.php) is left alone.
+# 404 status. The only script the site runs is /api/contact.php; nothing else under /api/ and no
+# other PHP file is reachable.
 
-Options -MultiViews
+Options -MultiViews -Indexes
 DirectorySlash Off
 DirectoryIndex index.html
 ErrorDocument 404 /404.html
@@ -14,24 +15,34 @@ ErrorDocument 404 /404.html
   RewriteEngine On
   RewriteBase /
 
-  # one host over HTTPS: www -> danau.sk; http -> https where a proxy reports the scheme
-  RewriteCond %{HTTP_HOST} ^www\.danau\.sk$ [NC]
+  # One host over HTTPS. Redirects name danau.sk themselves and never echo the request's Host,
+  # so any other name that reaches this folder (www, a stray subdomain) lands on the real site.
+  RewriteCond %{HTTP_HOST} !^danau\.sk(:\d+)?$ [NC]
   RewriteRule ^ https://danau.sk%{REQUEST_URI} [R=301,L]
   RewriteCond %{HTTP:X-Forwarded-Proto} =http
-  RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
+  RewriteRule ^ https://danau.sk%{REQUEST_URI} [R=301,L]
 
-  RewriteRule ^api/ - [L]
+  # Never served, even if such a file is uploaded by mistake: dotfiles (except /.well-known/),
+  # backups, archives, logs, dumps and project files.
+  RewriteRule (^|/)\.(?!well-known(/|$)) - [R=404,L]
+  RewriteRule (~|\.(bak|old|orig|save|swp|swo|tmp|sql|zip|tar|tgz|gz|7z|rar|log|ini|env|sh|inc|dist|map|md|lock|ya?ml|tsx?))$ - [NC,R=404,L]
+  RewriteRule (^|/)(package(-lock)?|composer|tsconfig[^/]*)\.json$ - [NC,R=404,L]
+
+  # The contact form's script is the only thing under /api/, and the only PHP file anywhere.
+  RewriteRule ^api/contact\.php$ - [L]
+  RewriteRule ^api(/|$) - [R=404,L]
+  RewriteRule \.(php\d?|phtml|phar)$ - [NC,R=404,L]
 
   # one URL per page: /index.html -> /, /o-nas.html -> /o-nas, /o-nas/ -> /o-nas
   RewriteCond %{THE_REQUEST} \s/+index\.html[\s?] [NC]
-  RewriteRule ^ https://%{HTTP_HOST}/ [R=301,L]
+  RewriteRule ^ https://danau.sk/ [R=301,L]
   RewriteCond %{THE_REQUEST} \s/+(.+?)\.html[\s?] [NC]
-  RewriteRule ^ https://%{HTTP_HOST}/%1 [R=301,L]
-  RewriteRule ^(.+)/$ https://%{HTTP_HOST}/$1 [R=301,L]
+  RewriteRule ^ https://danau.sk/%1 [R=301,L]
+  RewriteRule ^(.+)/$ https://danau.sk/$1 [R=301,L]
 
   # the services overview lives on the home page
-  RewriteRule ^sluzby$ https://%{HTTP_HOST}/#sluzby [R=301,NE,L]
-  RewriteRule ^en/services$ https://%{HTTP_HOST}/en#services [R=301,NE,L]
+  RewriteRule ^sluzby$ https://danau.sk/#sluzby [R=301,NE,L]
+  RewriteRule ^en/services$ https://danau.sk/en#services [R=301,NE,L]
 
   # the home page and real files (assets, images, sitemap.xml, robots.txt, llms.txt)
   RewriteRule ^$ index.html [L]
@@ -79,4 +90,13 @@ ErrorDocument 404 /404.html
   </If>
   Header always set X-Content-Type-Options "nosniff"
   Header always set Referrer-Policy "strict-origin-when-cross-origin"
+  # browsers keep to HTTPS for a year once they have seen the site
+  Header always set Strict-Transport-Security "max-age=31536000"
+  # the site is never framed, opens no popups that need it, and uses no device features
+  Header always set X-Frame-Options "DENY"
+  Header always set Cross-Origin-Opener-Policy "same-origin"
+  Header always set Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+  # Scripts only from this site and, after consent, Google Analytics. Inline styles stay allowed:
+  # the prerendered pages and the animations carry style attributes.
+  Header always set Content-Security-Policy "default-src 'self'; script-src 'self' https://*.googletagmanager.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://*.google-analytics.com https://*.googletagmanager.com; font-src 'self'; connect-src 'self' https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
 </IfModule>

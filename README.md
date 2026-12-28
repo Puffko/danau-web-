@@ -61,10 +61,24 @@ Po nasadení odporúčame: pridať web do Google Search Console a Bing Webmaster
 - V Google Analytics odporúčame nastaviť uchovávanie údajov (Admin → Data retention) a prijať podmienky
   spracúvania údajov (Admin → Account details → Data processing terms).
 
+## Bezpečnosť
+
+- `.htaccess` púšťa z priečinka `/api/` iba `contact.php` a žiadny iný PHP súbor. Skryté súbory, zálohy,
+  archívy a projektové súbory vracajú 404, aj keby sa na server nahrali omylom (napr. ZIP s webom).
+- Presmerovania vždy smerujú na `https://danau.sk`; cudzí názov hosta sa nikdy nepreberá z požiadavky.
+- Hlavičky: HSTS, zákaz vkladania do rámcov, Permissions-Policy a Content-Security-Policy (skripty len z
+  vlastného webu a z Google Analytics po súhlase). Pri pridaní novej externej služby treba CSP rozšíriť.
+- `node scripts/check-dns.mjs` porovná verejné DNS záznamy domény s očakávanými (web, www, NS, MX, SPF,
+  DMARC) a overí, že neexistuje wildcard. GitHub ho spúšťa každých 6 hodín (`.github/workflows/dns-watch.yml`);
+  pri odchýlke workflow zlyhá a GitHub pošle e-mail. Pri zámernej zmene DNS upravte `EXPECTED` v skripte.
+- `/.well-known/security.txt` uvádza kontakt na nahlasovanie bezpečnostných problémov.
+- Po každej aktualizácii závislostí: `npm audit`.
+
 ## Nasadenie
 
 1. `npm run build`
-2. Obsah `dist/` nahrajte do koreňa webu (vrátane skrytého súboru `.htaccess`). Priečinok `api/` (s `contact.php`)
+2. Obsah `dist/` nahrajte do koreňa webu (vrátane skrytého súboru `.htaccess` a priečinka `.well-known/`).
+   ZIP s webom po rozbalení zo servera zmažte. Priečinok `api/` (s `contact.php`)
    na serveri ponechajte.
 3. Server musí čisté adresy obslúžiť predgenerovanými súbormi: `/o-nas` → `o-nas.html`, `/en/about` → `en/about.html`,
    `/` → `index.html`; neznámu adresu → `404.html` so stavom 404. Pre Apache to robí priložený `.htaccess`
