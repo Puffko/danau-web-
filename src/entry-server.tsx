@@ -1,6 +1,6 @@
 import { MotionConfig } from 'motion/react'
 import { renderToString } from 'react-dom/server'
-import { StaticRouter } from 'react-router-dom/server'
+import { StaticRouter } from 'react-router-dom'
 import App from './App'
 import { SmoothScroll } from './hooks/smoothScroll'
 
